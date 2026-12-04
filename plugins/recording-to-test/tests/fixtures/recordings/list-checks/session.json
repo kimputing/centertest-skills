@@ -1,0 +1,269 @@
+{
+ "id": "2026-12-04_120000",
+ "name": "list checks",
+ "startedAt": "2026-12-04T12:00:00+01:00",
+ "endedAt": "2026-12-04T12:02:00+01:00",
+ "startUrl": "http://localhost:8180/pc/PolicyCenter.do",
+ "toolVersion": "1.5.0-test",
+ "steps": [
+  {
+   "seq": 2,
+   "kind": "server",
+   "url": "http://localhost:8180/pc/PolicyCenter.do",
+   "title": "UW Authority Profiles",
+   "screen": "UWAuthorityProfiles",
+   "app": "PolicyCenter",
+   "actions": [
+    {
+     "t": 1796379990001,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "kind": "list",
+     "role": "",
+     "label": "Authority Profiles",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "assert": "listRowCount",
+     "expected": "2",
+     "seen": "2"
+    },
+    {
+     "t": 1796379990002,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "kind": "list",
+     "role": "",
+     "label": "Authority Profiles",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "assert": "listRowCount",
+     "expected": "10",
+     "seen": "10",
+     "page": 2,
+     "soft": true
+    },
+    {
+     "t": 1796379990003,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-GrantsLV",
+     "kind": "list",
+     "role": "",
+     "label": "Grants",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-GrantsLV",
+     "assert": "listIsEmpty",
+     "seen": "0"
+    },
+    {
+     "t": 1796379990004,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "kind": "list",
+     "role": "",
+     "label": "Authority Profiles",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "assert": "listHasRow",
+     "rowKey": [
+      {
+       "header": "Name",
+       "text": "Underwriter 1"
+      }
+     ]
+    },
+    {
+     "t": 1796379990005,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "kind": "list",
+     "role": "",
+     "label": "Authority Profiles",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "assert": "listHasNoRow",
+     "rowKey": [
+      {
+       "header": "Name",
+       "text": "Gamma"
+      }
+     ],
+     "soft": true
+    },
+    {
+     "t": 1796379990006,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "kind": "list",
+     "role": "",
+     "label": "Authority Profiles",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "assert": "listColumns",
+     "values": [
+      "Name",
+      "Description",
+      "User Count"
+     ]
+    },
+    {
+     "t": 1796379990007,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "kind": "row",
+     "role": "",
+     "label": "Authority Profiles",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "row": 2,
+     "page": 2,
+     "rowKey": [
+      {
+       "header": "Name",
+       "text": "Underwriter 1"
+      },
+      {
+       "header": "Description",
+       "text": "UW level 1"
+      }
+     ],
+     "assert": "rowContains",
+     "expected": "Underwriter"
+    },
+    {
+     "t": 1796379990008,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "kind": "row",
+     "role": "",
+     "label": "Authority Profiles",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "row": 3,
+     "assert": "rowContains",
+     "expected": "UW level 3",
+     "soft": true
+    },
+    {
+     "t": 1796379990009,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "kind": "list",
+     "role": "",
+     "label": "Authority Profiles",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "assert": "other",
+     "expected": "sorted by name,\nnewest last"
+    },
+    {
+     "t": 1796379990010,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "kind": "row",
+     "role": "",
+     "label": "Authority Profiles",
+     "selector": "#UWAuthorityProfiles-ProfilesScreen-ProfilesLV",
+     "row": 2,
+     "rowKey": [
+      {
+       "header": "Name",
+       "text": "Underwriter 1"
+      }
+     ],
+     "assert": "other",
+     "expected": "is greyed out"
+    },
+    {
+     "t": 1796379990011,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV_tb-NewButton",
+     "kind": "ToolbarButtonWidget",
+     "role": "button",
+     "label": "Add",
+     "assert": "other",
+     "expected": "opens the New Profile screen"
+    },
+    {
+     "t": 1796379990012,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "kind": "message",
+     "level": "warning",
+     "assert": "other",
+     "expected": "a warning names the profile"
+    },
+    {
+     "t": 1796379990013,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV-1-Name",
+     "kind": "text",
+     "role": "",
+     "label": "Name",
+     "row": 2,
+     "page": 2,
+     "rowKey": [
+      {
+       "header": "Description",
+       "text": "UW level 1"
+      }
+     ],
+     "assert": "isEqualTo",
+     "expected": "Underwriter 1",
+     "seen": "Underwriter 1"
+    },
+    {
+     "t": 1796379990014,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV-1-Description",
+     "kind": "text",
+     "role": "",
+     "label": "Description",
+     "row": 2,
+     "page": 2,
+     "rowKey": [
+      {
+       "header": "Name",
+       "text": "Underwriter 1"
+      }
+     ],
+     "assert": "isEqualTo",
+     "expected": "UW level 1",
+     "seen": "UW level 1",
+     "soft": true
+    },
+    {
+     "t": 1796379990015,
+     "type": "check",
+     "url": "http://localhost:8180/pc/PolicyCenter.do",
+     "region": "center",
+     "widgetId": "UWAuthorityProfiles-ProfilesScreen-ProfilesLV-2-UserCount",
+     "kind": "text",
+     "role": "",
+     "label": "User Count",
+     "row": 3,
+     "assert": "isEqualTo",
+     "expected": "4",
+     "seen": "4"
+    }
+   ]
+  }
+ ]
+}

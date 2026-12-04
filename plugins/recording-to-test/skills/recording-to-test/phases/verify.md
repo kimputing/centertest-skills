@@ -189,7 +189,8 @@ run. Then:
 - files created; existing files edited, each with its reason and the approval; facades and helpers
   reused; helpers from another wizard reused or generalised;
 - every `rule`, `raw` or `partial` getter and whether it compiled; untranslated items; `key` and
-  `dialog` items mentioned;
+  `dialog` items mentioned; checks written by hand (`byHand`: Other checks in the analyst's words, list
+  columns) and any left as a `// TODO`;
 - retries and validation loops collapsed (which recorded steps became which lines); Next clicks
   replaced by navigation; blocker screens and the helper used for each; Quote / Issue routed
   through the base; verify-only screens dropped or turned into final checks; final checks added;

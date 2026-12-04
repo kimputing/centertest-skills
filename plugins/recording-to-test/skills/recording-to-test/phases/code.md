@@ -109,6 +109,7 @@ registration.
 
 Show: files in order (new, edited) and for each edit the reason and approval; names and paths;
 placement answer; the wizard page field (inherited or own); hooks overridden; pinned ids; ids found
-with `cssid-finder`; radios in rows; rows read by id on a bound job; final checks; conditions in notes; comments; flow tags (existing, proposed new values or categories);
+with `cssid-finder`; radios in rows; rows read by id on a bound job; checks written by hand (`byHand`,
+[phases/recording.md#list-checks](recording.md#list-checks)); final checks; conditions in notes; comments; flow tags (existing, proposed new values or categories);
 seed points kept; negative-row protocol; test class and context naming; facade factory methods.
 The restart points and suite are part of this gate ([phases/restart.md#gate](restart.md#gate)).

@@ -4,6 +4,25 @@ Releases are git tags `recording-to-test-v<major>.<minor>.<patch>`. The top entr
 current `plan schemaVersion` and `project schemaVersion` from `scripts/schema.py`
 (`tests/test_changelog.py` checks it).
 
+## 2.1.0 — list, row and Other checks
+
+- plan schemaVersion 2
+- project schemaVersion 2
+
+Additive: CenterTest Recorder 1.5.0 check types (#54).
+
+- List checks (`kind: "list"`): `listRowCount`, `listIsEmpty`, `listHasRow`, `listHasNoRow` become
+  `TableAssert.rowCountEquals` / `RowSelectorAssert.rowIsNotNull` / `RowSelector.assertDoesNotExist`
+  on the list's generated table (`new Table(<id>, getContext())` when cssids has no key for it), with
+  the `softAssertThat` form for a soft check. `listColumns` has no CenterTest assertion: written by hand.
+- Row checks (`kind: "row"`): `rowContains` becomes `assertRowContains` on the row found by its cells
+  (`getFirstRow().with(…)`), or by its number (`getRow(n)`).
+- *Row values are* cell checks keep their row: new item field `inRow` (list, rowKey, row, page), and a
+  warning when the getter does not select that row.
+- `other` checks on any field, list, row or page message: `java: null`, `byHand: true`, the analyst's
+  words in `other` and in the review reason. They are never dropped.
+- New item fields: `listCheck`, `inRow`, `byHand`, `other` (rule `listCheck`).
+
 ## 2.0.0 — scenario wizard
 
 - plan schemaVersion 2

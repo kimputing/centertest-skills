@@ -145,5 +145,11 @@ marker. The suite must print nothing to stdout when run quietly
 - `scan_project.py` reads Java with regexes (`methods_of()` matches brace-balanced bodies of methods
   with an access modifier). Package-private methods are not indexed in `screenHelpers` /
   `transactionBases`.
+- List and row checks (Recorder 1.5.0, `kind` `list` / `row`) never reach `resolve()`: `translate_list_check()`
+  writes a whole statement on the list's table (its cssids getter minus `.getFirstRow().select()`, else
+  `new Table(id)`) with the framework's assert classes (`TableAssert`, `RowSelectorAssert`, `RowAssert`;
+  each has `softAssertThat`). `listColumns` and every `other` check are `byHand` (no code, always reviewed).
+  Put `.forMaximumPages(n)` after the `.with(…)` filters there: on a raw `Table` it returns the base
+  `RowSelector`, which has no `with`.
 - Fixture recordings under `tests/fixtures/recordings/real-*` are trimmed copies of real
   recordings; check new ones for sensitive data before committing.

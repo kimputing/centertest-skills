@@ -87,6 +87,21 @@ policy is on).
   reopened, read-only job. There `getFirstRow()` / `getRows()` returned only the header row, while the
   cell read by its id worked: write `<cellById><java>` (e.g. `WidgetLabel.get("…LV-0-Code",
   getContext()).assertEquals("11")`).
+- `rule: "listCheck"` (with `listCheck: {kind, assert, list, table, rowKey, row, page, values}`): a
+  check on a whole list (`kind: "list"`) or on one of its rows (`kind: "row"`). `table` is the list's
+  generated table getter (`new UWAuthorityProfilesPage(getContext()).getProfilesTable()`), or
+  `new Table("<list id>", getContext())` when cssids has no key for it (`resolution: "raw"`: look it up
+  with `cssid-finder` first). `getter` is `null`: `java` is a whole statement on CenterTest's `Table`
+  API ([List checks](#list-checks)).
+- `inRow: {list, rowKey, row, page, text}` (on a cell check): the row the checked cell is in. *Row
+  values are* in the Recorder is one `isEqualTo` per cell, each carrying its row's other cells as
+  `rowKey`; the getter selects that row with `.with(…)` filters, and `text` names it ("the row where
+  Description = UW level 1 (page 2)"). A cell read by its id, or by `getFirstRow()` for row *n* > 1,
+  has a warning: select the row by its values instead.
+- `byHand: true`: a check the plan has no code for (`java: null`), always in `review` with its words.
+  `other` holds an **Other** check's description in the analyst's words (on a field, a list, a row or
+  the page messages); a list's columns (`listColumns`) have no CenterTest assertion either. Each is
+  written by hand ([List checks](#list-checks)), never dropped.
 - `dependsOnData: true`: a `raw` id that picks entry *n* of a list by its position
   (`…-0-UnassignedDriver`), or a row picked by its recorded values (`.with("Vehicle #", "1")
   .with("Year", "2015")`, or a date literal like `with("Close Date", "10/19/2026")`). It works only
@@ -425,6 +440,39 @@ test creates its own account or policy, ask how the test gets that data: create 
 step, or use a facade or DDT record. Don't assume the recorded environment's data. These are data
 the test may not have: asked even when the user said to just run it.
 
+## List checks
+
+Recorder 1.5.0 checks a whole list, one of its rows, or a cell of a row. The plan writes them on the
+list's `Table` (`listCheck.table`); a soft check uses the framework's `softAssertThat` form, which
+records the failure and lets the test go on:
+
+| Recorded | `java` (hard / soft) |
+|---|---|
+| `listRowCount` (N rows, on page P) | `TableAssert.assertThat(<table>).rowCountEquals(new AssertionCriteria(N), <table>.getCount());` / `TableAssert.softAssertThat(…)`; page P > 1 is reached first with `<table>.gotoPage(P);` |
+| `listIsEmpty` | the same with `0` |
+| `listHasRow` | `RowSelectorAssert.assertThat(<table>.getRows().with("<header>", "<text>", "TextCell")…).rowIsNotNull();` / `softAssertThat` |
+| `listHasNoRow` | `<table>.getRows().with(…).assertDoesNotExist();` / `RowSelectorAssert.softAssertThat(…).rowIsNull();` |
+| `rowContains` (row named by its cells) | `<table>.getFirstRow().with(…).assertRowContains("<text>");` / `RowSelectorAssert.softAssertThat(…).rowContains(…)` |
+| `rowContains` (row by its number only) | `<table>.getRow(n).assertRowContains("<text>");` / `RowAssert.softAssertThat(<table>.getRow(n)).rowContains(…)` |
+| *Row values are* (`isEqualTo` per cell) | the cell's assertion on its row's getter (`…getFirstRow().with(…).select().getName().assertEquals(…)`), with `inRow` |
+| `listColumns` | none: `byHand`. `getColumns().getColumn("<heading>")` finds one column and fails when it is missing; the order is checked by hand |
+| `other` (any check) | none: `byHand`, the description in `other` |
+
+A row in a list that pages carries `page`: the row filters search that many pages
+(`.forMaximumPages(P)`). Before keeping a `.with("<header>", …)` filter, prefer the generated row
+selector's own method for that column ([Row filters](#row-filters)). A row picked by its recorded
+values (`rowContains`, a cell check) has `dependsOnData`: if the test entered those values, take them
+from its data ([phases/data.md#gate](data.md#gate)); the cells of `listHasRow` / `listHasNoRow` are the
+expected values, read from data like any other ([Generate](#generate)).
+
+**Checks written by hand.** Show every `byHand` item at the Code plan gate with its words (the
+analyst's description, or the columns in order) and propose the code: the field's or list's getter
+plus the widget or `Table` assertion that does what the words say, or a
+`CenterTestAssertion.withContext(getContext()).withDescription("<the words>")` block around an
+AssertJ check when no assertion fits. The user approves or edits it. When nothing can check it
+(the words describe something the screen doesn't show), say so and leave a `// TODO` with the words
+in the step, named in the report. Never drop one silently.
+
 ## Generate
 
 What is written, once the gates have approved it ([phases/code.md#write](code.md#write)):
@@ -477,8 +525,9 @@ What is written, once the gates have approved it ([phases/code.md#write](code.md
   1. the actions: `<getter><java>;` — another page that several lines share goes in a local
      (`var page = new AccountFile_SummaryPage(getContext());`), and chains are shortened through it;
   2. `waitForPageTitle("<waitTitle>");` for the screen those actions lead to;
-  3. that step's checks: `<getter><java>;` (message checks and soft coverage checks, whose getter is
-     `null`, are whole statements already).
+  3. that step's checks: `<getter><java>;` (message checks, list checks and soft coverage checks, whose
+     getter is `null`, are whole statements already; a `byHand` check as approved at the Code plan
+     gate, [List checks](#list-checks)).
 - **Recorded values per `recordedValues`.** With `data` (the default), every recorded value the
   test sets comes from the data the Data phase approved (a DC row column, an override column; see
   `plan.dcColumns` and [phases/data.md#mechanisms](data.md#mechanisms)), read the way the
@@ -567,7 +616,7 @@ decides it, with the recorded seqs, the generated lines and the reason.
 | Understand ([phases/understand.md#gate](understand.md#gate)) | start state; exemplars; narration; `outcomeMismatch` |
 | Reuse plan ([phases/reuse.md#gate](reuse.md#gate)) | segment → facade call, existing step or new step, and why; the base class and what it uses; retries collapsed; blocker screens and their helper; Quote / Issue through the base; navigation; helpers from another wizard (reuse or generalise) |
 | Data ([phases/data.md#gate](data.md#gate)) | recorded values and where each comes from; date relations (one batch); identity values; picks and row filters that depend on existing data |
-| Code plan ([phases/code.md#gate](code.md#gate)) | names and paths; wizard page field (inherited or own); hooks overridden; pinned ids; ids looked up with `cssid-finder`; radios in rows; rows read by id on a bound job; final checks; conditions in notes; comments; facade factory methods |
+| Code plan ([phases/code.md#gate](code.md#gate)) | names and paths; wizard page field (inherited or own); hooks overridden; pinned ids; ids looked up with `cssid-finder`; radios in rows; rows read by id on a bound job; checks written by hand (`byHand`); final checks; conditions in notes; comments; facade factory methods |
 
 An item with `candidates` is a question (which getter). Every `review` entry is shown at the gate
 of its decision; an entry with no obvious decision (e.g. a coverage without a title, an untranslated
