@@ -70,6 +70,9 @@ changed base is listed in the plan and gets a regression run
 - `.withCssId(…)` pins from the plan are kept.
 - The project's helpers before raw widget ids (`Widget<Type>.get("<id>", …)`).
 - CSS ids the plan could not resolve go through the `cssid-finder` skill.
+- List and row checks are written on the list's `Table` as the plan's `java` says; a check with no
+  code (`byHand`: an *Other* check in the analyst's words, a list's columns) is written by hand
+  after the Code plan gate, never dropped ([phases/recording.md#list-checks](phases/recording.md#list-checks)).
 
 **Data and safety:**
 - Personal data is **masked** in plans and reports. Credentials are never written: the login is

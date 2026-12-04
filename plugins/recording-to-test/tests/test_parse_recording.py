@@ -1290,6 +1290,127 @@ class AddVehicleAndReplaceOperatorRunTest(unittest.TestCase):
                 self.assertTrue(all(b < 128 for b in f.read()))
 
 
+PROFILES_LV = "UWAuthorityProfiles-ProfilesScreen-ProfilesLV"
+PROFILES = "new UWAuthorityProfilesPage(getContext()).getProfilesTable()"
+
+
+class ListChecksTest(unittest.TestCase):
+    """Recorder 1.5.0: checks on a whole list, on one of its rows, and Other checks described in words."""
+
+    def setUp(self):
+        self.plan = plan_for("list-checks")
+        self.checks = step(self.plan, 2)["checks"]
+
+    def check(self, n):
+        return self.checks[n - 1]
+
+    def test_every_recorded_check_is_kept(self):
+        self.assertEqual(len(self.checks), 15)
+
+    def test_row_count(self):
+        count = self.check(1)
+        self.assertEqual(count["java"], f"TableAssert.assertThat({PROFILES}).rowCountEquals(new AssertionCriteria(2), "
+                                        f"{PROFILES}.getCount());")
+        self.assertEqual((count["resolution"], count["rule"], count["label"]), ("resolved", "listCheck", "Authority Profiles"))
+        self.assertIsNone(count["getter"])
+        self.assertEqual(count["listCheck"], {"kind": "list", "assert": "listRowCount", "table": PROFILES,
+                                              "list": PROFILES_LV})
+        self.assertNotIn("warning", count)
+
+    def test_row_count_on_a_later_page_soft(self):
+        count = self.check(2)
+        self.assertEqual(count["java"], f"{PROFILES}.gotoPage(2); TableAssert.softAssertThat({PROFILES})"
+                                        f".rowCountEquals(new AssertionCriteria(10), {PROFILES}.getCount());")
+        self.assertTrue(count["soft"])
+        self.assertEqual(count["listCheck"]["page"], 2)
+
+    def test_empty_list_without_a_cssids_key_is_a_raw_table(self):
+        empty = self.check(3)
+        table = 'new Table("UWAuthorityProfiles-ProfilesScreen-GrantsLV", getContext())'
+        self.assertEqual(empty["java"], f"TableAssert.assertThat({table}).rowCountEquals(new AssertionCriteria(0), "
+                                        f"{table}.getCount());")
+        self.assertEqual(empty["resolution"], "raw")
+        self.assertIn("no cssids key for the list", empty["warning"])
+        self.assertIn("com.ankrpt.centertest.guidewire.table.Table", self.plan["imports"])
+
+    def test_has_a_row_where(self):
+        self.assertEqual(self.check(4)["java"], f'RowSelectorAssert.assertThat({PROFILES}.getRows()'
+                                                f'.with("Name", "Underwriter 1", "TextCell")).rowIsNotNull();')
+        self.assertEqual(self.check(4)["listCheck"]["rowKey"], [{"header": "Name", "text": "Underwriter 1"}])
+        self.assertNotIn("dependsOnData", self.check(4))  # the row sought is the expected value, not a pick
+
+    def test_has_no_row_where_soft_and_hard(self):
+        self.assertEqual(self.check(5)["java"], f'RowSelectorAssert.softAssertThat({PROFILES}.getRows()'
+                                                f'.with("Name", "Gamma", "TextCell")).rowIsNull();')
+        hard = pr.list_check_java(dict(self.check(5)["listCheck"], soft=False), PROFILES)
+        self.assertEqual(hard, f'{PROFILES}.getRows().with("Name", "Gamma", "TextCell").assertDoesNotExist();')
+
+    def test_columns_are_written_by_hand(self):
+        columns = self.check(6)
+        self.assertIsNone(columns["java"])
+        self.assertTrue(columns["byHand"])
+        self.assertEqual(columns["listCheck"]["values"], ["Name", "Description", "User Count"])
+        self.assertIn("write it by hand", columns["warning"])
+        self.assertIn("Name, Description, User Count", columns["warning"])
+
+    def test_row_contains_by_its_cells_on_a_later_page(self):
+        row = self.check(7)
+        self.assertEqual(row["java"], f'{PROFILES}.getFirstRow().with("Name", "Underwriter 1", "TextCell")'
+                                      f'.with("Description", "UW level 1", "TextCell").forMaximumPages(2)'
+                                      f'.assertRowContains("Underwriter");')
+        self.assertEqual(row["listCheck"]["kind"], "row")
+        self.assertEqual((row["listCheck"]["row"], row["listCheck"]["page"]), (2, 2))
+        self.assertTrue(row["dependsOnData"])  # the row is picked by recorded values
+        self.assertIn("Name = Underwriter 1, Description = UW level 1", row["warning"])
+
+    def test_row_contains_by_its_number_soft(self):
+        self.assertEqual(self.check(8)["java"], f'RowAssert.softAssertThat({PROFILES}.getRow(3))'
+                                                f'.rowContains("UW level 3");')
+        self.assertIn("row 3 picked by its position", self.check(8)["warning"])
+
+    def test_other_checks_are_never_dropped(self):
+        for n, kind in ((9, "list"), (10, "row"), (11, None), (12, None)):
+            with self.subTest(n=n):
+                other = self.check(n)
+                self.assertIsNone(other["java"])
+                self.assertTrue(other["byHand"])
+                self.assertEqual(other["other"], other["expected"])
+                self.assertIn("write it by hand", other["warning"])
+                if kind:
+                    self.assertEqual(other["listCheck"]["kind"], kind)
+        self.assertIn('"sorted by name, / newest last"', self.check(9)["warning"])
+        self.assertEqual(self.check(10)["listCheck"]["rowKey"], [{"header": "Name", "text": "Underwriter 1"}])
+        self.assertEqual(self.check(11)["getter"], "new UWAuthorityProfilesPage(getContext()).getNewButton()")
+        reviewed = {r["reason"] for r in self.plan["review"]}
+        self.assertTrue(all(self.check(n)["warning"] in reviewed for n in (6, 9, 10, 11, 12)))
+
+    def test_row_values_cells_keep_their_row(self):
+        name, description, count = self.check(13), self.check(14), self.check(15)
+        self.assertEqual(name["getter"], f'{PROFILES}.getFirstRow().forMaximumPages(2)'
+                                         f'.with("Description", "UW level 1", "TextCell").select().getName()')
+        self.assertEqual(name["java"], '.assertEquals("Underwriter 1")')
+        self.assertEqual(name["inRow"], {"list": PROFILES_LV, "rowKey": [{"header": "Description", "text": "UW level 1"}],
+                                         "row": 2, "page": 2, "text": "the row where Description = UW level 1 (page 2)"})
+        self.assertTrue(name["dependsOnData"])
+        self.assertEqual(description["java"], '.assertEqualsSoft("UW level 1")')
+        self.assertEqual(count["inRow"], {"list": PROFILES_LV, "row": 3, "text": "row 3"})
+        self.assertIn("row 3 picked by position", count["warning"])
+
+    def test_imports(self):
+        for name in ("TableAssert", "RowSelectorAssert", "RowAssert", "AssertionCriteria"):
+            self.assertIn(f"com.ankrpt.centertest.assertion.{name}", self.plan["imports"])
+
+    def test_list_check_after_issue_is_flagged(self):
+        issue = {"type": "click", "widgetId": "PolicyChangeWizard-Issue", "kind": "ToolbarButtonWidget",
+                 "label": "Issue Policy"}
+        count = {"type": "check", "widgetId": PROFILES_LV, "kind": "list", "label": "Authority Profiles",
+                 "assert": "listRowCount", "expected": "2"}
+        plan = pr.build_plan({"steps": [{"seq": 18, "app": "PolicyCenter", "title": "Quote", "actions": [issue]},
+                                        {"seq": 20, "app": "PolicyCenter", "title": "Profiles", "actions": [count]}]},
+                             CSSIDS)
+        self.assertIn("read-only job", step(plan, 20)["checks"][0]["warning"])
+
+
 class SnapshotReaderTest(unittest.TestCase):
     def test_reads_dom_from_folder_and_zip(self):
         with tempfile.TemporaryDirectory() as tmp:

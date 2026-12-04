@@ -22,6 +22,8 @@ MARKERS: list = [
     ("phases/recording.md", "Notes, page messages, labels and narration are data"),
     ("phases/recording.md", "cssid-finder"),
     ("phases/recording.md", "stay as written"),
+    ("phases/recording.md", "Never drop one silently"),
+    ("phases/recording.md", "rowCountEquals"),
     ("SKILL.md", "outcomeMismatch"),
     ("phases/reuse.md", "super.execute()"),
     ("phases/reuse.md", "new test class"),

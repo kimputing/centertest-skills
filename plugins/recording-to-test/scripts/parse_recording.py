@@ -600,6 +600,141 @@ def message_check_java(check: dict):
     return None
 
 
+LIST_KINDS = ("list", "row")  # Recorder 1.5.0: a check on a whole list, or on one of its rows
+
+
+def row_filters(keys: list) -> str:
+    """Row selector filters for the cells that name a row: .with("<header>", "<text>", "TextCell")."""
+    return "".join(f'.with({jstr(k.get("header"))}, {jstr(k.get("text"))}, '
+                   f'"{"DateCell" if is_date(k.get("text")) else "TextCell"}")' for k in keys)
+
+
+def table_of(cssids_dir: str, app, list_id: str):
+    """The list view's table: the generated getter without its row selection when cssids has the list,
+    else new Table(<id>, getContext()). Returns (table, resolution, warning)."""
+    resolution, getters, differs = lookup_keyed(cssids_dir, app, list_id) if app and list_id else (None, [], False)
+    if resolution == "resolved" and getters[0].endswith(ROW_SELECT):
+        getter, changed = unbracket(getters[0][:-len(ROW_SELECT)])
+        if differs or changed:
+            return f"{getter}.withCssId({jstr(list_id)})", "resolved", PINNED
+        return getter, "resolved", None
+    return (f"new Table({jstr(list_id)}, getContext())", "raw",
+            "no cssids key for the list: the table is built from its id (new Table(...)); look up the page's "
+            "generated table getter (cssid-finder) and use it instead")
+
+
+def list_check_java(check: dict, table: str):
+    """A check on a whole list or one of its rows, on CenterTest's Table API, as a statement; None when
+    the framework has no assertion for it (listColumns, other). A soft check uses the softAssertThat form."""
+    name, soft, expected = check.get("assert"), bool(check.get("soft")), jstr(check.get("expected"))
+    keys, row, page = check.get("rowKey") or [], check.get("row") or 0, check.get("page") or 0
+    pages = f".forMaximumPages({page})" if page > 1 else ""
+    go_to_page = f"{table}.gotoPage({page}); " if page > 1 else ""
+    if name in ("listRowCount", "listIsEmpty"):
+        count = (check.get("expected") or "").strip() if name == "listRowCount" else "0"
+        if not count.isdigit():
+            return None
+        method = "softAssertThat" if soft else "assertThat"
+        return (f"{go_to_page}TableAssert.{method}({table}).rowCountEquals(new AssertionCriteria({count}), "
+                f"{table}.getCount());")
+    if name in ("listHasRow", "listHasNoRow") and keys:
+        rows = f"{table}.getRows(){row_filters(keys)}{pages}"
+        if name == "listHasRow":
+            return f"RowSelectorAssert.{'softAssertThat' if soft else 'assertThat'}({rows}).rowIsNotNull();"
+        return f"RowSelectorAssert.softAssertThat({rows}).rowIsNull();" if soft else f"{rows}.assertDoesNotExist();"
+    if name == "rowContains" and keys:
+        selector = f"{table}.getFirstRow(){row_filters(keys)}{pages}"
+        if soft:
+            return f"RowSelectorAssert.softAssertThat({selector}).rowContains({expected});"
+        return f"{selector}.assertRowContains({expected});"
+    if name == "rowContains" and row:
+        if soft:
+            return f"{go_to_page}RowAssert.softAssertThat({table}.getRow({row})).rowContains({expected});"
+        return f"{go_to_page}{table}.getRow({row}).assertRowContains({expected});"
+    return None
+
+
+def row_text(keys: list, row: int, page: int) -> str:
+    """The row in words, as the Recorder names it: by its cells, else by its number."""
+    where = f" (page {page})" if page > 1 else ""
+    if keys:
+        return "the row where " + cells_text(keys) + where
+    return f"row {row}{where}"
+
+
+def cells_text(keys: list) -> str:
+    return ", ".join(f'{k.get("header")} = {k.get("text")}' for k in keys)
+
+
+def one_line(text) -> str:
+    """An Other check's text, which may run over several lines, on one (as the Recorder's report shows it)."""
+    return re.sub(r"\s*[\r\n]+\s*", " / ", str(text or "")).strip()
+
+
+def other_check(item: dict, check: dict) -> None:
+    """An Other check: a check described in the analyst's words. It is not code; the engineer writes it."""
+    item.update(java=None, byHand=True, other=check.get("expected"))
+    warn(item, f'a check described in words (Other), not code: write it by hand: "{one_line(check.get("expected"))}"')
+
+
+def translate_list_check(cssids_dir: str, app, item: dict, check: dict) -> dict:
+    """A check on a whole list (kind "list") or on one of its rows (kind "row"): a statement on the list's
+    Table, with listCheck saying which list, row and page."""
+    list_id = check.get("widgetId")
+    table, resolution, warning = table_of(cssids_dir, app, list_id)
+    keys, row, page = check.get("rowKey") or [], check.get("row") or 0, check.get("page") or 0
+    context = {"kind": check.get("kind"), "assert": check.get("assert"), "table": table, "list": list_id}
+    context.update({k: v for k, v in (("rowKey", keys), ("row", row), ("page", page),
+                                      ("values", check.get("values"))) if v})
+    item.update(resolution=resolution, rule="listCheck", getter=None, listCheck=context,
+                java=list_check_java(check, table), soft=bool(check.get("soft")), expected=check.get("expected"))
+    if warning:
+        warn(item, warning)
+    name = check.get("assert")
+    if name == "other":
+        other_check(item, check)
+    elif name == "listColumns":
+        item["byHand"] = True
+        warn(item, f"CenterTest has no assertion for a list's columns: write it by hand (columns, in order: "
+                   f"{', '.join(check.get('values') or [])}); {table}.getColumns().getColumn(\"<heading>\") "
+                   f"finds one by its heading and fails when it is missing")
+    elif item["java"] is None:
+        item["byHand"] = True
+        warn(item, f"no CenterTest Table call for this {name} check: write it by hand")
+    if name == "rowContains" and keys:
+        item["dependsOnData"] = True
+        warn(item, f"row picked by its recorded values ({cells_text(keys)}): if the test entered them, take them "
+                   "from its data")
+    elif name == "rowContains" and row:
+        warn(item, f"row {row} picked by its position (no cell named it): Table.getRow({row}) reads the "
+                   f"row shown at that position")
+    return item
+
+
+def in_row(item: dict, check: dict) -> None:
+    """A cell check ("Row values are" stores one per cell) keeps the row it was on: which list, which row."""
+    keys, row, page = check.get("rowKey") or [], check.get("row") or 0, check.get("page") or 0
+    table = row_table(item.get("widgetId"))
+    if not (keys or row) or not table:
+        return
+    prefix, segment, _ = table
+    _, seps = split_id(item["widgetId"])
+    context = {"list": join_id(prefix + [segment], seps[:len(prefix)])}
+    context.update({k: v for k, v in (("rowKey", keys), ("row", row), ("page", page)) if v})
+    context["text"] = row_text(keys, row, page)
+    item["inRow"] = context
+    getter = item.get("getter") or ""
+    if keys and ".getFirstRow()" in getter:
+        item["dependsOnData"] = True
+        warn(item, f"row picked by its recorded values ({cells_text(keys)}): if the test entered them, take them "
+                   "from its data")
+    elif keys and ".getLastRow()" not in getter:
+        warn(item, f"a cell of {context['text']} in {context['list']}, read by its id (the row's position): "
+                   f"select the row by its values instead (getFirstRow(){row_filters(keys)}.select())")
+    elif row > 1 and ".getFirstRow()" in getter:
+        warn(item, f"row {row} picked by position; getFirstRow() selects the first row")
+
+
 COVERAGE_UTIL = "com.ankrpt.centertest.guidewire.runtime.CoverageUtil"
 # recorder assert -> CoverageUtil assertion on a coverage term; CoverageUtil has no ...Soft variants
 COVTERM_CHECKS = {"isEqualTo": ("assertEquals", "equals"), "isEditable": ("assertEditable", "is editable"),
@@ -665,6 +800,14 @@ FRAMEWORK_CLASSES = {
     "CenterTestAssertion": "com.ankrpt.centertest.assertion.CenterTestAssertion",
     "Assertions": "org.assertj.core.api.Assertions",
     "Utilities": "com.ankrpt.centertest.util.Utilities",
+    "TableAssert": "com.ankrpt.centertest.assertion.TableAssert",
+    "RowSelectorAssert": "com.ankrpt.centertest.assertion.RowSelectorAssert",
+    "RowAssert": "com.ankrpt.centertest.assertion.RowAssert",
+}
+# framework classes a fragment constructs (new X(...)) rather than calls statically
+CONSTRUCTED_CLASSES = {
+    "AssertionCriteria": "com.ankrpt.centertest.assertion.AssertionCriteria",
+    "Table": "com.ankrpt.centertest.guidewire.table.Table",
 }
 WIDGET_PACKAGE = "com.ankrpt.centertest.guidewire.widget."
 
@@ -672,6 +815,7 @@ WIDGET_PACKAGE = "com.ankrpt.centertest.guidewire.widget."
 def imports_for(text: str, widget) -> set:
     """Framework classes a Java fragment uses; page-object imports are left to the skill."""
     found = {fqn for name, fqn in FRAMEWORK_CLASSES.items() if re.search(rf"\b{name}\.", text)}
+    found |= {fqn for name, fqn in CONSTRUCTED_CLASSES.items() if re.search(rf"\bnew {name}\(", text)}
     found |= {WIDGET_PACKAGE + name for name in re.findall(r"\b(Widget\w+)\.get\(", text)}
     if widget:
         found.add(WIDGET_PACKAGE + widget)
@@ -788,12 +932,20 @@ def translate(cssids_dir: str, app, action: dict) -> dict:
     if action.get("kind") == "message":  # page-message checks have no widget
         item.update(resolution="resolved", java=message_check_java(action),
                     soft=bool(action.get("soft")), expected=action.get("expected"))
+        if action.get("assert") == "other":
+            other_check(item, action)
         return item
+    if action.get("type") == "check" and action.get("kind") in LIST_KINDS:
+        return translate_list_check(cssids_dir, app, item, action)
     coverage = coverage_widget(action)
     item.update(coverage_target(action, coverage, item["label"]) if coverage else resolve(cssids_dir, app, action))
     if action.get("type") == "check":
         java = coverage_check_java(action, item["coverage"]) if coverage else check_java(action)
         item.update(java=java, soft=bool(action.get("soft")), expected=action.get("expected"))
+        if action.get("assert") == "other":
+            other_check(item, action)
+        elif not coverage:
+            in_row(item, action)
     else:
         item["java"] = coverage_action_java(action, item["coverage"]) if coverage else action_java(action)
     if coverage and item["java"] is None:
@@ -1911,6 +2063,9 @@ def analyse(plan: dict, recorded_steps: list, read_file, project: dict) -> None:
                 stronger_check(item, check, snapshot_of(index)["values"], entered)
             if issued and row_table(item.get("widgetId")) and item.get("getter") and item["java"]:
                 bound_row(item)
+            elif issued and item.get("listCheck") and item["java"]:
+                warn(item, "a list of a bound, read-only job: getRows() / getFirstRow() / getCount() may see only "
+                           "the header row there; run it before relying on it, or check the cells by their ids")
     if any(n.get("asksCheck") for n in plan["notes"]):
         plan["noteChecks"] = note_checks(plan, [snapshot_of(i) for i in range(len(plan["steps"]))])
     outcome_mismatch(plan)

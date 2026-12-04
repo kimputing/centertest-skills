@@ -97,6 +97,20 @@ which records the failure and lets the test go on.
 `MessagesUtil` has no soft form, so a soft message check is wrapped in
 `CenterTestAssertion…softAssertThat(() -> …)`.
 
+Checks on lists and rows (Recorder 1.5.0) are written on the list's generated `Table` (or
+`new Table("<list id>", getContext())` when cssids doesn't have it). The soft form is the
+framework's own `softAssertThat`:
+
+| Recorder check | Generated call (hard / soft) |
+|---|---|
+| `listRowCount` (*Has N rows*, on page P) | `TableAssert.assertThat(table).rowCountEquals(new AssertionCriteria(N), table.getCount())` / `TableAssert.softAssertThat`; page P > 1 first `table.gotoPage(P)` |
+| `listIsEmpty` | the same with `0` |
+| `listHasRow` / `listHasNoRow` | `RowSelectorAssert.assertThat(table.getRows().with(…)).rowIsNotNull()` / `table.getRows().with(…).assertDoesNotExist()`; soft: `RowSelectorAssert.softAssertThat(…).rowIsNotNull()` / `rowIsNull()` |
+| `rowContains` | `table.getFirstRow().with(…).assertRowContains(…)`, or `table.getRow(n).assertRowContains(…)` for a row named only by its number; soft: `RowSelectorAssert` / `RowAssert.softAssertThat(…).rowContains(…)` |
+| *Row values are* | one `assertEquals` per cell, on the cell's getter in its row (`getFirstRow().with(…).select().getName()`); the plan keeps the row (`inRow`) |
+| `listColumns` | no CenterTest assertion: written by hand |
+| `other` (*Other: describe the check*, on any field, list, row or message) | not code: listed for review with the analyst's words and written by hand |
+
 ## Coverages and wizards
 
 Every coverage goes through `CoverageUtil`, which finds a coverage and its term by their screen
