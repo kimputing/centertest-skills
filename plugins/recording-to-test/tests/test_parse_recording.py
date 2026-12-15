@@ -1525,5 +1525,93 @@ class CombineTest(unittest.TestCase):
         self.assertIn("Error: /no/such/recording:", result.stderr)
 
 
+class EditedInReviewTest(unittest.TestCase):
+    """Steps edited in the recorder's Review: removed steps, the reviewer's description, changed values."""
+
+    FIELD = "PolicyChangeWizard-Screen-Details-Region"
+    START = "PolicyChangeWizard-Screen-Details-StartDate"
+    END = "PolicyChangeWizard-Screen-Details-EndDate"
+
+    def plan(self, steps, files=None):
+        return pr.build_plan({"steps": steps}, CSSIDS, (files or {}).get)
+
+    def test_removed_step_is_skipped(self):
+        plan = self.plan([
+            {"seq": 1, "app": "PolicyCenter", "title": "One", "actions": [click("Next", "PolicyChangeWizard-Next")]},
+            {"seq": 2, "app": "PolicyCenter", "title": "Two", "removed": True,
+             "notes": [{"text": "Verify the page"}],
+             "actions": [click("Cancel", "PolicyChangeWizard-Cancel"),
+                         {"type": "check", "widgetId": self.FIELD, "kind": "text", "assert": "isVisible"}]}])
+        self.assertEqual([s["seq"] for s in plan["steps"]], [1])
+        self.assertEqual(plan["notes"], [])
+
+    def test_description_is_kept(self):
+        plan = self.plan([{"seq": 1, "app": "PolicyCenter", "title": "One", "description": "Open the next page",
+                           "actions": [click("Next", "PolicyChangeWizard-Next")]},
+                          {"seq": 2, "app": "PolicyCenter", "title": "Two",
+                           "actions": [click("Back", "PolicyChangeWizard-Back")]}])
+        self.assertEqual(step(plan, 1)["description"], "Open the next page")
+        self.assertNotIn("description", step(plan, 2))
+
+    def test_edited_value_wins(self):
+        # the form the step posted and its snapshot still hold what was recorded
+        files = {"dom/1.html": value_widget(self.FIELD, "Region", "North")}
+        plan = self.plan([{"seq": 1, "app": "PolicyCenter", "title": "One", "dom": "dom/1.html",
+                           "requests": [{"method": "POST", "fields": [
+                               {"name": self.FIELD, "value": "N"}, {"name": self.START, "value": "01/01/2028"}]}],
+                           "actions": [
+            {"type": "change", "widgetId": self.START, "kind": "date", "value": "02/02/2028",
+             "edited": {"value": "01/01/2028"}},
+            {"type": "click", "widgetId": self.END + "_dateIcon"},
+            {"type": "change", "widgetId": self.FIELD, "kind": "select", "value": "East", "display": "East",
+             "edited": {"value": "N", "display": "North"}},
+            {"type": "check", "widgetId": self.FIELD, "kind": "select", "assert": "isVisible"}]}])
+        actions = step(plan, 1)["actions"]
+        self.assertEqual(actions[0]["java"], '.set("02/02/2028")')
+        self.assertEqual(actions[-1]["java"], '.set("East")')
+        self.assertEqual(actions[-1]["edited"], {"value": "N", "display": "North"})
+        check, = step(plan, 1)["checks"]
+        self.assertEqual(check["valueSuggested"]["shown"], "East")  # not "North", what the snapshot shows
+
+    def test_edited_date_is_what_other_picked_dates_see(self):
+        plan = self.plan([{"seq": 1, "app": "PolicyCenter", "title": "One",
+                           "requests": [{"method": "POST", "fields": [
+                               {"name": self.START, "value": "01/01/2028"}, {"name": self.END, "value": "03/03/2028"}]}],
+                           "actions": [
+            {"type": "change", "widgetId": self.START, "kind": "date", "value": "02/02/2028",
+             "edited": {"value": "01/01/2028"}},
+            {"type": "click", "widgetId": self.END, "kind": "date"}]}])
+        picked = step(plan, 1)["actions"][1]
+        self.assertEqual((picked["value"], picked["postedDates"]), ("03/03/2028", {self.START: "02/02/2028"}))
+
+    def test_picked_date_replaced(self):
+        plan = self.plan([{"seq": 1, "app": "PolicyCenter", "title": "One",
+                           "requests": [{"method": "POST", "fields": [{"name": self.START, "value": "01/01/2028"}]}],
+                           "actions": [
+            {"type": "click", "widgetId": self.START + "_dateIcon", "removed": True, "replacedBy": self.START},
+            {"type": "change", "widgetId": self.START, "kind": "date", "value": "02/02/2028", "addedAfter": True,
+             "edited": {"value": "01/01/2028"}},
+            {"type": "click", "widgetId": self.START, "kind": "date", "removed": True, "replacedBy": self.START}]}])
+        actions = step(plan, 1)["actions"]
+        self.assertEqual([(a["type"], a["java"], a.get("source")) for a in actions],
+                         [("change", '.set("02/02/2028")', None)])
+
+    def test_dropdown_edited_as_text(self):
+        plan = self.plan([{"seq": 1, "app": "PolicyCenter", "title": "One", "actions": [
+            {"type": "change", "widgetId": self.FIELD, "kind": "select", "value": "Far east", "display": "Far east",
+             "edited": {"value": "N", "display": "North"}}]}])
+        action, = step(plan, 1)["actions"]
+        self.assertEqual(action["java"], '.set("Far east")')
+        self.assertIn("visible text", action["warning"])
+
+    def test_last_posted_value_is_the_picked_date(self):
+        # a field posted twice in one step: the form as the step ended holds the picked date
+        plan = self.plan([{"seq": 1, "app": "PolicyCenter", "title": "One",
+                           "requests": [{"method": "POST", "fields": [{"name": self.START, "value": "01/01/2028"}]},
+                                        {"method": "POST", "fields": [{"name": self.START, "value": "02/02/2028"}]}],
+                           "actions": [{"type": "click", "widgetId": self.START, "kind": "date"}]}])
+        self.assertEqual(step(plan, 1)["actions"][0]["value"], "02/02/2028")
+
+
 if __name__ == "__main__":
     unittest.main()

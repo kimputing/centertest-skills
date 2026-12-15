@@ -1013,6 +1013,12 @@ def translate(cssids_dir: str, app, action: dict) -> dict:
         item["uniqueSuggested"] = identity
         warn(item, f"identity field: a fixed value collides on reruns; suggested {identity['expr']} "
                    "(or the project's own generator, e.g. PersonNameUtil)")
+    if action.get("type") == "change" and action.get("edited"):  # changed in the recorder's review
+        item["edited"] = action["edited"]
+        shown = action.get("display")
+        if shown not in (None, "") and shown == action.get("value") and action["edited"].get("display"):
+            warn(item, f"dropdown value typed in review ({shown!r}, recorded {action['edited']['display']!r}): "
+                       "select it by its visible text, not by a key; check the option exists")
     if action.get("source") == "request":
         clicks = action.get("calendarClicks", 1)
         item.update(source="request", postedDates=action.get("postedDates") or {})
@@ -1064,6 +1070,15 @@ def is_date(value) -> bool:
     return isinstance(value, str) and bool(DATE_VALUE.fullmatch(value.strip()))
 
 
+def edited_values(step: dict) -> dict:
+    """The values changed in the recorder's review (actions[].edited), by widget: the new text (display, else
+    value). The form the step posted and its snapshot still hold what was recorded."""
+    return {a["widgetId"]: str(a["display"] if a.get("display") not in (None, "") else a.get("value"))
+            for a in step.get("actions") or []
+            if a.get("type") == "change" and a.get("edited") and not a.get("removed") and a.get("widgetId")
+            and a.get("value") is not None and a.get("value") != REDACTED}
+
+
 def with_picked_dates(actions: list, step: dict) -> list:
     """A date picked from the calendar fires no change event: the recorder logs only clicks on the
     field and its <id>_dateIcon. The value is in the form the step posted (requests[].fields), so the
@@ -1072,7 +1087,9 @@ def with_picked_dates(actions: list, step: dict) -> list:
     posted = {}
     for request in step.get("requests") or []:
         for field in request.get("fields") or []:
-            posted.setdefault(field.get("name"), field.get("value"))
+            if field.get("value") not in (None, "") or field.get("name") not in posted:
+                posted[field.get("name")] = field.get("value")  # the last value posted: the form as the step ended
+    posted.update(edited_values(step))  # a value changed in review wins over the form the step posted
     changed = {a.get("widgetId") for a in actions if a.get("type") == "change"}
     picked, result = {}, []
     for action in actions:
@@ -1215,6 +1232,7 @@ def posted_fields(step: dict) -> dict:
         for field in request.get("fields") or []:
             if field.get("name"):
                 fields[field["name"]] = field.get("value")
+    fields.update(edited_values(step))
     return fields
 
 
@@ -1229,6 +1247,7 @@ def snapshot(step: dict, read_file) -> dict:
         reader = FieldValues()
         reader.feed(html_text)
         found["values"].update({k: v for k, v in reader.values().items() if v})
+        found["values"].update(edited_values(step))
         found["labels"] = {k: " ".join(v.split()) for k, v in reader.labels.items() if v.strip()}
         found["groups"] = reader.groups
         found["ids"] = reader.ids
@@ -1918,7 +1937,8 @@ def build_plan(session: dict, cssids_dir: str, read_file=None, project=None, rea
         plan["notes"].append(dict(note, source="narration"))
         utterance.update({k: note[k] for k in ("asksCheck", "conditional") if k in note})
     spoken = {u["seq"] for u in plan["narration"]["utterances"] if u.get("seq") is not None}
-    recorded_steps = session.get("steps") or []
+    # steps marked "Remove step" in the recorder's review stay in session.json with removed: true
+    recorded_steps = [s for s in session.get("steps") or [] if not s.get("removed")]
     # checks marked "Remove check" in the recorder's review stay in session.json with removed: true
     steps_actions = [with_picked_dates([a for a in s.get("actions") or [] if not a.get("removed")], s)
                      for s in recorded_steps]
@@ -1945,6 +1965,8 @@ def build_plan(session: dict, cssids_dir: str, read_file=None, project=None, rea
                  "notes": notes,
                  "messages": messages(recorded_step),
                  "dom": recorded_step.get("dom")}
+        if recorded_step.get("description"):  # the reviewer's own words for the step
+            entry["description"] = recorded_step["description"]
         translated_items = []
         for action, following in zip(recorded, recorded[1:] + [None]):
             translated = translate(cssids_dir, app, action)
