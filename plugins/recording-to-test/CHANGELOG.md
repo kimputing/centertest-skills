@@ -4,6 +4,21 @@ Releases are git tags `recording-to-test-v<major>.<minor>.<patch>`. The top entr
 current `plan schemaVersion` and `project schemaVersion` from `scripts/schema.py`
 (`tests/test_changelog.py` checks it).
 
+## 2.2.0 — steps edited in the recorder's Review
+
+- plan schemaVersion 2
+- project schemaVersion 2
+
+Additive: CenterTest Recorder 1.6 lets a reviewer edit a saved recording (#58).
+
+- Steps marked removed are left out of the plan with their actions, checks and notes.
+- A step's own words are kept: new step field `description`.
+- A value changed in review wins over the form the step posted, its snapshot, the dates picked in the
+  step, the transaction dates and the stronger checks built from them; the item keeps the recorded
+  original in `edited`. A dropdown typed in review has a warning to select it by its visible text.
+- A date posted more than once in a step is read from the last non-empty post (the form as the step
+  ended), as the recorder does.
+
 ## 2.1.0 — list, row and Other checks
 
 - plan schemaVersion 2

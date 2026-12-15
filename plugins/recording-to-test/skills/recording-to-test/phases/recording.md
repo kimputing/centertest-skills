@@ -24,6 +24,13 @@ no actions or checks (a note the analyst added on a screen, or one spoken there)
 notes; `plan.notes` lists every note in the recording with the `seq` of its step, typed or spoken
 (`"source": "narration"`, [phases/understand.md#narration](understand.md#narration)).
 
+**Edited in Review.** The recorder's Review can edit a recording; the plan already follows it. A removed
+step or action is not in the plan. A step's `description` (the reviewer's words) is `description` on
+its entry: use it as the step's comment. A value changed in review is the one in the action's `java`
+and wins over the form the step posted and over the snapshot; the action keeps the recorded original
+in `edited`. A dropdown typed in review is selected by its visible text. A date the reviewer picked
+again replaces the calendar clicks with one `.set(…)` (no `source: "request"`).
+
 **Coverages.** A coverage checkbox or term has `rule: "coverage"`, getter `coverageUtil` and a
 `coverage: {coverage, covterm}` (labels taken from the recording):
 `coverageUtil.setSelected("GL Deductible", true)`, `coverageUtil.setCoverage("General Liability",
