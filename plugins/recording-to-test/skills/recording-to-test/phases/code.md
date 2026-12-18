@@ -89,6 +89,8 @@ in `.execute()`.
   ([phases/reuse.md#ladder](reuse.md#ladder)).
 - Restart points and suite registration: [phases/restart.md#implement](restart.md#implement),
   [phases/restart.md#suites](restart.md#suites).
+- A test that creates shared admin data (a catastrophe, a user, a group) removes or deactivates it in
+  a `finally` block, so other tests on the environment don't see it.
 
 ## Write
 
@@ -101,7 +103,10 @@ registration.
   next (no wait in `single` gate mode or "Just run it":
   [SKILL.md#gate-modes](../SKILL.md#gate-modes)). Update the session state
   ([SKILL.md#session-state-and-plan-file](../SKILL.md#session-state-and-plan-file)).
-- Write what [phases/recording.md#generate](recording.md#generate) describes, as approved.
+- Write what [phases/recording.md#generate](recording.md#generate) describes, as approved, with
+  the widgets [phases/recording.md#widgets](recording.md#widgets) names. Code that needs a newer
+  CenterTest than the project declares comes with the `gradle.properties` bump, approved
+  ([phases/recording.md#framework-fixes](recording.md#framework-fixes)).
 - Never hand-edit generated code; never invent a data value; no backup copies.
 - A problem found in unrelated code is reported, not fixed.
 

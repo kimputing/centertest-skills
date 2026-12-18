@@ -79,10 +79,12 @@ policy is on).
   (`…-Number_button`, `_link`, `_dateIcon`, `_<n>`), so the widget's getter is used (`getNumber()`, never
   `getNumber_button()`). A `rowColumn` getter with a warning "no cssids key for column": the column's
   getter was built from the id; check the row class has it (compile) before you rely on it.
-- `rule: "rowRadio"` (with `then`): a radio in a list row. Its cell's `set()` doesn't take
-  (`WidgetBooleanRadioCell.set` fails with WI-005, `WidgetBooleanRadioInput.set` leaves it unchanged),
+- `rule: "rowRadio"` (with `then`): a radio in a list row. Before CenterTest 6.24 its cell's `set()`
+  doesn't take (`WidgetBooleanRadioCell.set` fails with WI-005, `WidgetBooleanRadioInput.set` leaves it unchanged),
   so the recorded option is clicked (`WidgetButton.get("<id>_1", getContext()).click()`), and `then` is
-  the statement that checks it took (`getBoolean()`). Write `then` right after the click.
+  the statement that checks it took (`getBoolean()`). Write `then` right after the click. On 6.24 or
+  later, set the cell instead (`.set(true)` on the row's radio cell) and keep `then`
+  ([Widgets](#framework-fixes)).
 - `newRow: true`: a row of a table the recording clicked Add on before, so it is the new row: the
   getter selects it with `getLastRow().select()` and there is no data question. An entry picked from
   an Add *menu* (an existing driver) is not a new row.
@@ -569,7 +571,7 @@ What is written, once the gates have approved it ([phases/code.md#write](code.md
   `.get("<submenu>")` of any `submenus` it lists. For a raw menu item, search the steps root for its
   `menuSearch` segments (as an id or as `get<Segment>()`) to see how the project picks from that menu
   (e.g. `getAddDriver().get("New Person")` on a `WidgetAddButtonWithMenu`) and write it that way.
-- A `rowRadio` item is its click followed by its `then`; a check with `cellById` approved at the gate is
+- A `rowRadio` item is its click (on CenterTest 6.24 or later, its cell's `set`) followed by its `then`; a check with `cellById` approved at the gate is
   written on `cellById`.
 - Approved retries, blocker helpers, base Quote / Issue methods, navigation, relative dates,
   generators, conditions and final checks go in as approved at the gates. A helper replaces the raw
@@ -593,7 +595,8 @@ These hold for every client.
   `coverageUtil`.
 - **`.withCssId(…)` pins are kept.** A getter the parser pinned with `.withCssId("<recorded id>")`
   keeps the pin; if that widget class has no `withCssId`, the recorded id is written raw
-  ([Item fields](#item-fields)). Never drop the pin.
+  ([Item fields](#item-fields)). Never drop the pin, except for `getByLabel` when the widget's
+  label is unique on the screen ([Widgets](#widgets)).
 - **The project's helpers before raw widget ids.** Before writing a `raw` item
   (`Widget<Type>.get("<id>", getContext())`), search the steps root for a helper already used for
   that kind of widget, and use it: `CoverageUtil` for coverages, `WidgetToolbarButtonWithMenu` for
@@ -605,13 +608,75 @@ These hold for every client.
   the getter chain it finds; a raw id is the last resort, named in the report. The raw forms the
   plan writes on purpose, because the getter fails there, are not looked up: the pin fallback
   (`Widget<Type>.get("<recorded id>", getContext())` for a widget with no `withCssId`), `cellById`,
-  the `rowRadio` click (`WidgetButton.get("<id>_1", getContext())`) and the `…MenuIcon` picker
+  the `rowRadio` click before 6.24 (`WidgetButton.get("<id>_1", getContext())`) and the `…MenuIcon` picker
   (`WidgetMenuItem.get("<…MenuIcon>", getContext())`) stay as written.
 - **Values in the project's format.** Write a value in the format the project's DDT data uses (e.g.
   `2000000`, not the formatted amount with a currency sign and commas): look at how existing steps
   set the same field.
 - A widget that isn't found at run time is diagnosed from the screen before the id
   ([phases/verify.md#fix-rounds](verify.md#fix-rounds)).
+
+## Widgets
+
+These hold for every client, for code the plan gives and code written by hand. CenterTest widgets
+retry and wait for the page; raw Playwright locators don't.
+
+**Widgets first, raw Playwright last.** In a reusable, never use `getBrowser().getPlaywrightPage()`,
+`locator(…)`, `body.innerText()`, `keyboard().press(…)` or `waitForTimeout` when a widget can do the
+job. Find the widget in this order:
+1. the generated getter;
+2. in a list row, `row.get("<PcfId or header as shown>", Widget<Type>Cell.class)`;
+3. `Widget<Type>.getByLabel("<label on screen>", getContext())`;
+4. `Widget<Type>.get("<id>", getContext())`.
+
+Prefer `getByLabel` to a `.withCssId("<live id>")` pin when the label is unique on the screen.
+Raw Playwright only after all four fail, with a `// TODO` naming the error code, the date and the
+CenterTest version, and listed in the report.
+
+**Read values through widgets**, never from the page's text: `getValue()` (row trees too),
+`MessagesUtil` for page messages, `Helper.getCC(getContext()).getInfoBar()`, `getPageTitle()`.
+Check them with `CenterTestAssertion`, so they appear in the reports.
+
+**Tables** (the generated table first):
+- Find rows with `with<Column>(…)` / `contains<Column>(…)`, plus `forAllPages()` on a paged list;
+  count them with `getRows().with<Column>(v).findRowCount()`. `getRowIdentifier()` starts at 1.
+- A row's checkbox: `get_CHECKBOX()`.
+- Never `Row.click()` (on a paged list it clicked the same position on another page): click a plain
+  cell instead. Never `Row.getRowText()`.
+- When the generated columns don't match the page: `row.get("<header as shown>", …)`. A Select
+  rendered as a button: `row.get("selectButton", WidgetButtonCell.class)`.
+- A date-time in a row is set on its date cell as text, in the format the screen shows.
+
+**Buttons, menus, dialogs:**
+- Standard toolbar buttons come from the page: `new <X>Page(getContext()).getWizardButtons().getEdit()`,
+  and likewise `getUpdate()`, `getCancel()`, `getDelete()`; no toolbar id constants.
+- Toolbar menus: `WidgetMenuItem.getByLabel("<button label>", getContext()).get("<item>")`.
+  A menu item needs its **exact** text (a partial label waits forever): take it from the recording,
+  a screenshot or a probe, never from the workbook. Close a menu with `WidgetMenuItem.close()`, never
+  Escape.
+- A click that raises a browser dialog is `clickAndAccept()` or `clickAndReject()`, never
+  `page.onceDialog`.
+- A left-menu group's children are reached through the group page's `getNavigate()`.
+- A dropdown reads `""` in view mode: read it in Edit, then Cancel.
+
+**Inputs and helpers:**
+- A date: `WidgetDateInput.set(LocalDate)`. A date-time is typed as text, in the format the screen
+  shows.
+- A radio group's pickable options: `getEnabledOptionList()`.
+- The generated widget, not a workaround, for a password and its confirmation (`getPassword().set(pw)`),
+  a file upload (`WidgetFileInput.set(path)`) and a tree (`WidgetTreeView.click(label)`).
+- Coverages through `CoverageUtil` ([Locators](#locators)), never hand-built ids.
+- Batch processes through `Helper.getCC(getContext()).getBatchJobs()`, never through the Server
+  Tools pages.
+
+<a id="framework-fixes"></a>**Before writing a workaround, check the release notes of the
+project's CenterTest version** (`centertest.version` in `gradle.properties`) and of the latest one.
+6.24 fixed the file input, the tree, date-time inputs, radios in rows, closing a menu, the password
+confirmation and toolbar menus by label: on 6.24 or later use the widget, not the old workaround.
+Code that needs a newer CenterTest than the project declares bumps `gradle.properties` in the same
+change (an [allowed edit](../SKILL.md#allowed-edits)); otherwise it doesn't compile on the target
+branch. When framework behaviour matters, probe the jar (`javap -cp <jar> <class>`, or call the
+method from a throwaway probe class) instead of guessing; probe classes are never committed.
 
 ## Gate
 

@@ -115,7 +115,9 @@ marker. The suite must print nothing to stdout when run quietly
 - `ID_SUFFIX` (`_Cell`, `_button`, `_link`, `_dateIcon`, `_<n>`) is stripped before a getter is built:
   `without_suffix()` resolves the widget's own key, and `rowColumn` names the column without it.
 - A radio in a list row becomes `rowRadio`: a click on the recorded option plus a `then` check, because
-  `WidgetBooleanRadioCell.set` fails (WI-005) and `WidgetBooleanRadioInput.set` silently does nothing there.
+  before CenterTest 6.24 `WidgetBooleanRadioCell.set` fails (WI-005) and `WidgetBooleanRadioInput.set`
+  silently does nothing there. From 6.24 the cell's `set(Boolean)` works; the skill text says to use it
+  then, the engine still writes the click.
 - `mark_new_rows()` marks rows of a table an earlier Add click added to (`newRow` → `getLastRow()`), but
   not entries of an Add *menu* the row id is inside (picking an existing driver).
 - `with_transaction_dates()` collects the transaction's dates (set, or posted as the kept default) and

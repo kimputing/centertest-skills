@@ -58,7 +58,8 @@ defaults in the phase files, never these rules.
 these: make a private step `protected`; add one generic hook to a base and move its code into it;
 add a facade factory method; move a hard-coded value to data; register the test in a suite; add a
 value or category to an existing flow-category enum; a hierarchy-file edit for a new DC workbook;
-add a constant to an existing `RestartPoints` enum; add `.claude/wizard/` to `.gitignore`
+add a constant to an existing `RestartPoints` enum; add `.claude/wizard/` to `.gitignore`; bump
+the CenterTest version in `gradle.properties` when the new code needs a newer one
 ([phases/reuse.md#variants](phases/reuse.md#variants) says what each shows). Every other caller of a
 changed base is listed in the plan and gets a regression run
 ([phases/verify.md#regression-runs](phases/verify.md#regression-runs)).
@@ -69,6 +70,8 @@ changed base is listed in the plan and gets a regression run
 - A wizard page is held once per step class, in a field, never created inside a method.
 - `.withCssId(…)` pins from the plan are kept.
 - The project's helpers before raw widget ids (`Widget<Type>.get("<id>", …)`).
+- Widgets first, raw Playwright last: generated getter, row cell, `getByLabel`, `get(id)`; values
+  read through widgets, never the page's text ([phases/recording.md#widgets](phases/recording.md#widgets)).
 - CSS ids the plan could not resolve go through the `cssid-finder` skill.
 - List and row checks are written on the list's `Table` as the plan's `java` says; a check with no
   code (`byHand`: an *Other* check in the analyst's words, a list's columns) is written by hand

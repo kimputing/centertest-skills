@@ -37,6 +37,9 @@ Never run against an environment without the user's yes. Ask:
    none: a plain run with the environment from the project's `customer.centertest.properties`,
    the usual case. Then offer each of `project.build.profiles`.
 
+Before a long run (a regression list, a suite), check that every center the test uses answers
+`200` at its URL; a `5xx` fails the run in seconds and says nothing about the test.
+
 Run only the new test (or the new rows of it): the command is `project.build.run`, or the one per
 `runCommand` when the profile sets it; fill in `{profile}` and `{testClass}`; with no run profile,
 leave the profile argument (`-Pprofile={profile}`) out. When `project.build.run` is `null`, the
@@ -44,6 +47,16 @@ project's `bootRun` reads `-P` properties (`project.build.bootRunProperties`) bu
 selects a test:
 ask how this project runs a single test (often `-Pprofile=… -Pfilter=…` or a suite file); don't
 guess.
+
+**A check runs bare.** A fix-round rerun or a regression run turns off the narrative, video,
+ReportPortal and trace with `-D` flags (`-Dcentertest.runtime.generate.narrative=false`,
+`-Dcentertest.runtime.generate.video=false`, `-Dcentertest.runtime.playwright.trace=false`,
+ReportPortal off). Keep the narrative and screenshots on for the run compared with the recording and
+for a failure you need to read. A full run goes to ReportPortal only when the user asks.
+
+**Judge a run by the test, not the wrapper:** the `Finished scenario … with status` line per
+scenario and the `java` process's exit code. A wrapper script must return the test's exit code
+(one that ends with `echo` returns 0 for a failed run).
 
 Before reading the result, check that the **scenarios scheduled equal the rows selected**. A
 different number means the row filter or the suite entry is wrong
@@ -54,7 +67,8 @@ was really used, the per-row narrative and last screenshot (see Fix rounds). Loo
 in the CenterTest documentation (the `centertest-mcp` `search_documentation` or
 `analyze_stacktrace` tools when connected, otherwise the docs portal; never sign in for the user)
 before debugging it. Say whether the failure is in the changed code's path (the stack trace passes
-through methods this run wrote or edited) or after it.
+through methods this run wrote or edited) or after it. **A run that fails before the changed line
+doesn't verify the change**: say so, and never report or push it as verified.
 
 When the run fails: [Fix rounds](#fix-rounds). When it passes: [Regression runs](#regression-runs),
 then [Healthcheck](#healthcheck), [Standards](#standards), [Compare with
@@ -85,6 +99,12 @@ Then:
    `cssid-finder` skill ([phases/recording.md#locators](recording.md#locators)).
 3. Data problems (a code no sheet knows, an empty required cell) go back to
    [phases/data.md#validate](data.md#validate); never invent a value.
+4. Before writing a workaround for a widget, check the release notes
+   ([phases/recording.md#framework-fixes](recording.md#framework-fixes)); when framework behaviour
+   matters, probe the jar (`javap`, or a throwaway probe class) instead of guessing.
+5. **Restart or Rerun.** A restart reuses the data created before the restart point. When that data
+   is the problem (a claim left with an activity that blocks closing it), rerun from the start
+   instead of restarting.
 
 **Fix only files this run created or edited**, plus the edits the project's guidance asked for.
 For a test made resumable, fixes stay within its restart points
@@ -106,7 +126,13 @@ passes, each with the same environment answer:
 Also offer runs of the tests a new row widened (its workbook's `usedBy`, shown at the Data gate:
 [phases/data.md#new-row](data.md#new-row)): each now runs that row too.
 
-Ask once for the list ("these N callers, this environment"), then run them. A regression that
+Ask once for the list ("these N callers, this environment"), then run them. Independent runs may
+go in parallel from one snapshot of the built jar, so a rebuild in between doesn't change what they
+run. Don't run in parallel tests whose shared admin data can affect each other (an active catastrophe
+adds a review activity that can block closing another test's claim; likely, not proven).
+
+After a run that was killed, its `finally` blocks didn't run: look for the admin data it created
+(catastrophes, users) and deactivate the orphans, with the user's yes. A regression that
 fails is reported with its evidence; whether the changed base or the test is at fault is the
 user's decision, and the fix follows [Fix rounds](#fix-rounds), asking before each.
 
@@ -141,7 +167,10 @@ After the healthcheck, before the comparison and report. Per `standardsSkill`:
   5. shared values per `sharedValues` ([phases/data.md#shared-values](data.md#shared-values));
      never a reserved built-in key (`PolicyExpirationDate`, `UserName`, `Password`, `Premium`); null
      and empty guards sit in the base, not in empty subclass overrides;
-  6. nothing unrelated touched.
+  6. nothing unrelated touched;
+  7. widgets first ([phases/recording.md#widgets](recording.md#widgets)): no raw Playwright where a
+     widget does the job, no value read from the page's text, no `Row.click()` / `getRowText()`, no
+     `waitForTimeout`, no Escape to close a menu, no `page.onceDialog`.
 
 **Report only; fix nothing until the user picks** which findings to fix.
 
@@ -188,7 +217,8 @@ run. Then:
 
 - files created; existing files edited, each with its reason and the approval; facades and helpers
   reused; helpers from another wizard reused or generalised;
-- every `rule`, `raw` or `partial` getter and whether it compiled; untranslated items; `key` and
+- every `rule`, `raw` or `partial` getter and whether it compiled; every raw Playwright call and its
+  `// TODO`; a `gradle.properties` bump and why; untranslated items; `key` and
   `dialog` items mentioned; checks written by hand (`byHand`: Other checks in the analyst's words, list
   columns) and any left as a `// TODO`;
 - retries and validation loops collapsed (which recorded steps became which lines); Next clicks
@@ -223,7 +253,9 @@ commit, PR; the user picks which. The repo is on GitHub or Azure DevOps: read th
 - **Branch:** linked to its issue or work item (the Jira key, GitHub issue number or Azure DevOps
   work item id from the input, else ask), named after the project's convention.
 - **Commit:** only this run's files; recorded files, `project.json`, `plan.json` and
-  `.claude/wizard/` are never committed ([SKILL.md#session-state-and-plan-file](../SKILL.md#session-state-and-plan-file)).
+  `.claude/wizard/` are never committed ([SKILL.md#session-state-and-plan-file](../SKILL.md#session-state-and-plan-file)),
+  and neither are a local repository change in `build.gradle`, temporary check suites in
+  `CenterTestSuiteList.json` or probe classes.
   The message follows the project's convention and references the issue or work item.
 - **PR:** the PR description draft from [Report](#report), the issue or work item linked.
 
