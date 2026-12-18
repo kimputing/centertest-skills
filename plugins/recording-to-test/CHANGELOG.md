@@ -4,6 +4,27 @@ Releases are git tags `recording-to-test-v<major>.<minor>.<patch>`. The top entr
 current `plan schemaVersion` and `project schemaVersion` from `scripts/schema.py`
 (`tests/test_changelog.py` checks it).
 
+## 2.3.0 — widgets first, honest runs
+
+- plan schemaVersion 2
+- project schemaVersion 2
+
+Skill text only, from feedback on tests written from descriptions and recordings; the engine is unchanged.
+
+- New `phases/recording.md#widgets`: widgets before raw Playwright (generated getter, row cell,
+  `getByLabel`, `get(id)`; raw Playwright only with a dated TODO), values read through widgets, table
+  rules (`forAllPages`, `findRowCount`, never `Row.click()` / `getRowText()`), toolbar buttons and
+  menus by label, `clickAndAccept()` / `clickAndReject()`, `WidgetMenuItem.close()`, dates, radios,
+  password, file, tree, batch jobs. `getByLabel` may replace a `.withCssId` pin when the label is unique.
+- Check the release notes before a workaround; on CenterTest 6.24 or later a radio in a row is set on
+  its cell. Code that needs a newer CenterTest bumps `gradle.properties` (a new allowed edit).
+- Verify: check the centers answer before a long run; checks run bare (no narrative, video,
+  ReportPortal or trace); judge by `Finished scenario … with status` and the java exit code; a run
+  that fails before the changed line verifies nothing; Restart vs Rerun; parallel runs from a jar
+  snapshot; shared admin data cleaned up in `finally` and orphans looked for after a killed run.
+- Standards checklist item 7 (widgets first); `build.gradle` repository changes, check suites and
+  probe classes are never committed.
+
 ## 2.2.0 — steps edited in the recorder's Review
 
 - plan schemaVersion 2
